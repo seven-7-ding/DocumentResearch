@@ -288,7 +288,7 @@
 </tbody>
 </table></div>
 <p>两种训练都可以按这个流程理解：<strong>抽真实图 → 抽噪声 → 抽时间 → 合成中间图 → 网络作答 → 与已知标签比较 → 更新参数</strong>。区别是中间图怎样合成、标签是什么、采样器怎样使用网络输出。</p>
-<p>两种生成都没有真实终点输入：<strong>抽新噪声 → 给定条件 → 反复查询网络并更新 → 得到图片</strong>。如果演示程序每步都使用原图，它展示的是配对插值或加噪反放，不能据此证明模型会生成。</p>
+
 <p>检查公式时先看三件事：时间起终点是否写反；高斯系数平方后方差是否正确；训练标签是否被错误地当成生成时可用的输入。它们常常比增加网络规模更早暴露问题。</p>
 <p>推导依据：<a href="https://arxiv.org/abs/2006.11239" target="_blank" rel="noopener noreferrer">DDPM 原论文</a>、<a href="https://arxiv.org/abs/2210.02747" target="_blank" rel="noopener noreferrer">Flow Matching 原论文</a>；建模实例参考 <a href="https://arxiv.org/abs/2505.05470" target="_blank" rel="noopener noreferrer">Flow-GRPO</a>。MNIST、单像素算例和交互演示是教学设计，没有声称复现这些论文的生成质量。</p></section>
 <section class="section" id="dataset"><h2>美团项目范围：这 5 篇为什么属于同一条数据线</h2>
@@ -355,7 +355,7 @@
 <li><strong>拟合世界模型。</strong> 从回放池取 8 步窗口。只在开头给真实状态，后续输入模型自己的预测状态和记录中的动作。这样训练会遇到自身累积的偏差；若每一步都重新喂真实状态，单步预测好不代表连续预测稳定。</li>
 <li><strong>更新策略。</strong> 从池中抽一个起始状态，在当前世界模型里向前模拟 32 步，计算回报及其对策略参数的导数，更新 actor，再拟合 critic。此阶段冻结模型参数，但保留模型输出对状态和动作的导数；“冻结参数”不等于切断梯度。</li>
 </ol>
-<p>旧策略收集的数据仍能训练模型，因为动力学本身不依赖“哪一版策略选了这个动作”。但旧数据未必覆盖新策略将访问的状态，所以必须持续收集，不能据此认为任意离线数据都足够。</p>
+
 <figure class="figure-block"><div class="figure-tools"><label>原图缩放 <input type="range" data-zoom min="1" max="4" step="0.1" value="1"></label><span>可拖动或滚动查看</span></div><div class="figure-viewport"><img src="assets/e8308982df993c4fd43aaf80.png" alt="原文 Figure 2。左边的普通仿真器只产出训练数据；虚线梯度出现在中间的模型拟合和右边的策略学习中。策略梯度不穿过左边的物理仿真器。" loading="lazy"></div><figcaption>原文 Figure 2。左边的普通仿真器只产出训练数据；虚线梯度出现在中间的模型拟合和右边的策略学习中。策略梯度不穿过左边的物理仿真器。</figcaption></figure>
 <h4>3.3 世界模型学哪些量，为什么把噪声拿出去</h4>
 <p>模型用 \(\hat{s}_{t+1}=f_\omega(\hat{s}_t,a_t,\xi)\) 预测下一状态，另有奖励、无噪观测和终止概率的映射。部分映射可以按已知公式计算；只有学习得到的部分需要监督损失。原文没有完整列出每个头最终采取了哪一种实现，也没有给出完整状态向量及所有归一化细节，不能只凭 MLP 宽度宣称完全复现。</p>
@@ -423,7 +423,7 @@
 <figure class="figure-block"><div class="figure-tools"><label>原图缩放 <input type="range" data-zoom min="1" max="4" step="0.1" value="1"></label><span>可拖动或滚动查看</span></div><div class="figure-viewport"><img src="assets/64b4c1cd797fbe62cbc140b1.png" alt="原文 Figure 3：左图按 GPU-hours 比较；右图是数据量增加时的达标计算量及 8 步状态误差。误差为在线策略分布上的归一化指标，不是未见动力学的验证误差。" loading="lazy"></div><figcaption>原文 Figure 3：左图按 GPU-hours 比较；右图是数据量增加时的达标计算量及 8 步状态误差。误差为在线策略分布上的归一化指标，不是未见动力学的验证误差。</figcaption></figure>
 <p>SONIC 计算量来自作者报告的 128 张 L40 ×168 h；SuperMimic 用 H100，且动作数据为 264.56 h，对方为 611 h。原始 GPU-hours 比值约 7200，墙钟比值约 56，但这不是相同硬件的 FLOPs 实测。3 小时包括采集、模型训练、策略训练，不含训练后检查点评测。论文承认硬件峰值和数据量差别，并提供 LAFAN1 对照增加可信度；没有控制所有工程实现因素。</p>
 <p>基准每段动作只从第一帧执行一次，摩擦 1.0、无观测噪声和域随机化，统一使用 SuperMimic 的终止规则，但各策略保留自己的执行器增益和动作缩放。SONIC 自身标准还检查末端高度，和本文不一样。SONIC v1.1 在该统一标准下为 239 次失败。所有动作都是双方训练动作，因此不能用零失败证明未见动作泛化。</p>
-<p>扩展数据量为 1/7/40/264 h，模型 8 步误差为 0.007–0.011，支持共享动力学可以复用的解释，但没有给出严密 scaling-law 拟合或任意规模保证。作者说运行多个种子较稳定，却未在主图报告种子误差条；读者不能据此自行构造置信区间。</p>
+
 <h4>3.10 critic 消融与真实部署</h4>
 <figure class="figure-block"><div class="figure-tools"><label>原图缩放 <input type="range" data-zoom min="1" max="4" step="0.1" value="1"></label><span>可拖动或滚动查看</span></div><div class="figure-viewport"><img src="assets/4519ca88ccda01f5b211714d.png" alt="原文 Figure 4。右边比较有无 critic 及不同想象长度。训练回报与左边完整片段评测的起点分布不同，阅读时需分清。" loading="lazy"></div><figcaption>原文 Figure 4。右边比较有无 critic 及不同想象长度。训练回报与左边完整片段评测的起点分布不同，阅读时需分清。</figcaption></figure>
 <p>无 critic 时，16 步及以下失败；有 critic 的 16 步可接近无 critic 的 32 步，但 8 步仍失败。32 步最快达到目标；从 64 增到 128 步，时间接近三倍、最终回报还更低，128 步已是 H100 显存可容纳的最长设置。原因不是“长视野总有害”，而是反传计算量、误差累积和优化难度的共同代价。</p>
@@ -462,7 +462,7 @@
 </table></div>
 <p>贡献应表述为：把共享神经动力学、短视野解析梯度和适合实机的控制设计组合起来，并用大动作库、受控对照和实机展示验证。可微模型控制本身不是本文首次提出。</p>
 <h3>5. 局限、后续引用与美团项目启示</h3>
-<p>模型只学仿真数据，只考虑平地，没有物体交互；真实参数超出随机化范围、未知地形接触或者模型局部导数错误时都可能失败。多接口是否必须同时训练尚未验证，因为速度任务本来就不更新共享 decoder。没有找到可核验的后续正式引用论文；不能把同名的 2006 年蛋白质软件论文引用数算进来。</p>
+
 <p>对美团项目，可借鉴的是“学习状态转移，并明确模型误差如何影响长时决策”的研究思路。派单中的骑手拒单、出餐和道路变化，并不像本文的仿真噪声那样都已知；订单分配又是离散组合动作，直接套连续 BPTT 不成立。若要迁移，先决定哪些状态可被数据识别、怎样生成合法候选分配，再比较模型 rollout 的决策收益与误差，不能据此承诺训练加速比例。</p>
 <h3>6. 社交讨论与证据状态</h3>
 <p>已检索 X、Reddit、知乎、小红书的论文名，未取得可核验的实质性评论，因此不编造评论或跨平台共识。作者主页与项目页是作者自述，不是第三方复现证据。精读覆盖正文 1–6、附录 A–G；参考文献仅按相关性查阅。</p></div><div class="qa-log"><strong>后续问答</strong><p>本次按用户指定完成精读；后续问答追加在本论文模块内。</p></div>
@@ -752,7 +752,7 @@
 <p>证明需要精确优化和自洽固定点；实际网络的收敛未解决。实验是仿真离线任务，不含线上学习和实机；没有展示真实物流派单。分布描述的是环境和策略产生的回报变动，不能直接当作“模型不知道的程度”；在数据未覆盖区域，生成一个很窄的分布也可能只是自信地错。</p>
 <p>对美团：如果选择生成“给定骑手和订单组合的未来超时成本”，需要先定义折扣、拒单/出餐随机性和终止，把订单组合编码成可比较的条件，并处理组合可行性。数据只记录历史选择的结果，未分配组合没有真实回报标签。Flow Matching 并不消除这一反事实缺口，VF 的 bootstrap 只能在已有建模假设下传播信息。应先检验 scalar critic、categorical critic、FlowCritic、带/不带校正的 VF 在同一仿真与数据划分下的分布精度和派单收益。</p>
 <h3>6. 后续引用与公开讨论</h3>
-<p>论文于 2026-11-01 提交，本次检索未找到可核验的正式后续引用。项目页提供作者 <a href="https://x.com/chongyiz1/status/2117668963786322017" target="_blank" rel="noopener noreferrer">X 讨论链接</a>，但实际抓取返回 403，因此没有引用帖文内容。Reddit、知乎、小红书检索未取得可核验的实质性讨论；不把作者发布当成独立认可。</p>
+
 <p>覆盖检查：正文 1–7、附录 A.1/A.2、B.1/B.2、C、D.1–D.5 及表 1–7 的关键方法、对照、负结果和实现条件均在上述段落解释。附录个别等式存在记号/条件排版歧义时，以其前后随机过程定义及正文 Eq.11–13 为准，不将疑似错位的下标直接抄入推导。</p></div><div class="qa-log"><strong>后续问答</strong><p>本次按用户指定完成精读；后续问答追加在本论文模块内。</p></div>
 </section>
 <section class="paper-card" id="paper-2610.12135" data-paper-id="2610.12135" data-deep-read="false"><div class="kicker">RECENT RL · 08</div><h2>Q-Shaped Options for Hierarchical Reinforcement Learning</h2><p class="lede">用上下两层 Q 函数共同学习 option 表示</p><div><span class="chip">hierarchical reinforcement learning</span><span class="chip">offline reinforcement learning</span><span class="chip">representation learning</span></div>
@@ -779,7 +779,7 @@
 <figure class="figure-block"><div class="figure-tools"><label>原图缩放 <input type="range" data-zoom min="1" max="4" step="0.1" value="1"></label><span>可拖动或滚动查看</span></div><div class="figure-viewport"><img src="assets/9dc90c9cefd1574e5cd5f261.png" alt="原文 Figure 3 的基准学习曲线。改造后的方法与其基础算法比较；不同任务和训练阶段差距不同，应结合误差带看，不能由一条曲线推导全部开放系统的最优性。" loading="lazy"></div><figcaption>原文 Figure 3 的基准学习曲线。改造后的方法与其基础算法比较；不同任务和训练阶段差距不同，应结合误差带看，不能由一条曲线推导全部开放系统的最优性。</figcaption></figure>
 <p>实验检验面对未见智能体类型和协作惯例的泛化。适合研究团队成员变化时信用分配如何影响学习，但公理约束不替代环境建模、可观测性和队友分布假设；真实物流中的兼职骑手退出、奖励异质性仍需单独定义。版本 v2 为 2026-11-03，原稿首发 11 月 2 日。</p>
 </section>
-<footer><p>检索边界：Gmail Scholar 当前缺少可用认证/依赖，X API 未配置；已以论文原文、作者页、arXiv、期刊与会议渠道交叉核验。X、Reddit、知乎、小红书未取得精读论文的可核验实质评论；未把不可访问的帖子写成引文。公司新闻与每日论文榜单仅作发现入口，本次没有足够相关的非论文新闻条目。</p><p>基础教程参考材料不计入 10 篇推荐。所有实验数字均按作者报告，教学分布和迁移建议另行注明。本页保留两篇 RL 精读与三篇 RL 调研；五篇美团完整精读、原图和问答已迁至 11 月 9 日，旧锚点保留迁移提示。</p></footer></main>
+<footer><p>基础教程参考材料不计入 10 篇推荐。所有实验数字均按作者报告，教学分布和迁移建议另行注明。本页保留两篇 RL 精读与三篇 RL 调研；五篇美团完整精读、原图和问答已迁至 11 月 9 日，旧锚点保留迁移提示。</p></footer></main>
 
 <script>
 window.addEventListener('DOMContentLoaded',()=>{
